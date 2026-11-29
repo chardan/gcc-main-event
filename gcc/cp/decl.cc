@@ -1927,6 +1927,37 @@ duplicate_decls (tree newdecl, tree olddecl, bool hiding, bool was_hidden)
   if (newdecl == olddecl)
     return olddecl;
 
+  /* Compare source entry forms, rather than the common lowered ABI.  */
+  if (flag_main_event && TREE_CODE (newdecl) == FUNCTION_DECL
+      && TREE_CODE (olddecl) == FUNCTION_DECL
+      && DECL_MAIN_P (newdecl) && DECL_MAIN_P (olddecl))
+    {
+      tree new_event = DECL_MAIN_EVENT (newdecl);
+      tree old_event = DECL_MAIN_EVENT (olddecl);
+      if (new_event || old_event)
+	{
+	  bool matches = new_event && old_event;
+	  if (matches)
+	    {
+	      tree new_object = TREE_VEC_ELT (new_event, 2);
+	      tree old_object = TREE_VEC_ELT (old_event, 2);
+	      matches = bool (new_object) == bool (old_object);
+	      if (matches && new_object)
+		matches = cp_tree_equal (new_object, old_object);
+	      else if (matches)
+		matches = same_type_ignoring_top_level_qualifiers_p
+		  (TREE_TYPE (TREE_VEC_ELT (new_event, 1)),
+		   TREE_TYPE (TREE_VEC_ELT (old_event, 1)));
+	    }
+	  if (!matches)
+	    {
+	      error_at (newdecl_loc, "conflicting entry forms for %<main%>");
+	      inform (olddecl_loc, "previous declaration is here");
+	      return error_mark_node;
+	    }
+	}
+    }
+
   types_match = decls_match (newdecl, olddecl);
 
   /* If either the type of the new decl or the type of the old decl is an
@@ -3377,6 +3408,11 @@ duplicate_decls (tree newdecl, tree olddecl, bool hiding, bool was_hidden)
 
   /* The DECL_LANG_SPECIFIC information in OLDDECL will be replaced
      with that from NEWDECL below.  */
+  if (flag_main_event && TREE_CODE (newdecl) == FUNCTION_DECL
+      && DECL_LANG_SPECIFIC (newdecl) && DECL_MAIN_EVENT (newdecl))
+    if (tree parm = TREE_VEC_ELT (DECL_MAIN_EVENT (newdecl), 1))
+      DECL_CONTEXT (parm) = olddecl;
+
   if (DECL_LANG_SPECIFIC (olddecl))
     {
       gcc_checking_assert (DECL_LANG_SPECIFIC (olddecl)
@@ -12152,7 +12188,8 @@ grokfndecl (tree ctype,
 	    tree in_namespace,
 	    tree* attrlist,
 	    tree contract_specifiers,
-	    location_t location)
+	    location_t location,
+	    tree main_event_object = NULL_TREE)
 {
   tree decl;
   tree t;
@@ -12661,6 +12698,46 @@ grokfndecl (tree ctype,
 	t = DECL_TEMPLATE_RESULT (decl);
       set_fn_contract_specifiers (t, contract_specifiers);
       rebuild_postconditions (t);
+    }
+
+  /* Preserve the source entry form while emitting the conventional ABI.
+     Construction and invocation are checked later in the body's scope.  */
+  if (flag_main_event && ctype == NULL_TREE && DECL_MAIN_P (decl)
+      && !processing_template_decl)
+    {
+      tree source_parm = DECL_ARGUMENTS (decl);
+      bool deferred_p
+	= (source_parm && !DECL_CHAIN (source_parm)
+	   && TREE_TYPE (source_parm) != error_mark_node
+	   && !dependent_type_p (TREE_TYPE (source_parm))
+	   && !same_type_ignoring_top_level_qualifiers_p
+		(TREE_TYPE (source_parm), integer_type_node)
+	   && TREE_CHAIN (TYPE_ARG_TYPES (TREE_TYPE (decl))) == void_list_node);
+      if (main_event_object || deferred_p)
+	{
+	  tree event = make_tree_vec (3);
+	  TREE_VEC_ELT (event, 0) = TREE_TYPE (decl);
+	  TREE_VEC_ELT (event, 1) = deferred_p ? source_parm : NULL_TREE;
+	  TREE_VEC_ELT (event, 2) = main_event_object;
+	  DECL_MAIN_EVENT (decl) = event;
+	  tree charpp = build_pointer_type (build_pointer_type (char_type_node));
+	  tree native = build_function_type_list
+	    (TREE_TYPE (TREE_TYPE (decl)), integer_type_node, charpp, NULL_TREE);
+	  native = build_cp_fntype_variant (native, REF_QUAL_NONE,
+					  TYPE_RAISES_EXCEPTIONS (TREE_TYPE (decl)),
+					  late_return_type_p);
+	  native = build_type_attribute_variant
+	    (native, TYPE_ATTRIBUTES (TREE_TYPE (decl)));
+	  TREE_TYPE (decl) = type = native;
+	  tree argc = build_decl (location, PARM_DECL, NULL_TREE, integer_type_node);
+	  tree argv = build_decl (location, PARM_DECL, NULL_TREE, charpp);
+	  DECL_CONTEXT (argc) = DECL_CONTEXT (argv) = decl;
+	  DECL_ARG_TYPE (argc) = integer_type_node;
+	  DECL_ARG_TYPE (argv) = charpp;
+	  DECL_ARTIFICIAL (argc) = DECL_ARTIFICIAL (argv) = 1;
+	  DECL_CHAIN (argc) = argv;
+	  DECL_ARGUMENTS (decl) = argc;
+	}
     }
 
   /* Check main's type after attributes have been applied.  */
@@ -14029,6 +14106,7 @@ grokdeclarator (const cp_declarator *declarator,
   int template_count = 0;
   tree returned_attrs = NULL_TREE;
   tree contract_specifiers = NULL_TREE;
+  tree main_event_object = NULL_TREE;
   tree parms = NULL_TREE;
   const cp_declarator *id_declarator;
   /* The unqualified name of the declarator; either an
@@ -15237,6 +15315,8 @@ grokdeclarator (const cp_declarator *declarator,
 	    /* Say it's a definition only for the CALL_EXPR
 	       closest to the identifier.  */
 	    funcdecl_p = inner_declarator && inner_declarator->kind == cdk_id;
+	    if (funcdecl_p)
+	      main_event_object = declarator->u.function.main_event_object;
 
 	    /* Handle a late-specified return type.  */
 	    tree late_return_type = declarator->u.function.late_return_type;
@@ -16948,7 +17028,7 @@ grokdeclarator (const cp_declarator *declarator,
 			   funcdef_flag,
 			   late_return_type_p,
 			   template_count, in_namespace, attrlist,
-			   contract_specifiers, id_loc);
+			   contract_specifiers, id_loc, main_event_object);
 	if (decl == NULL_TREE)
 	  return error_mark_node;
 
@@ -20413,6 +20493,125 @@ begin_function_body (void)
     begin_destructor_body ();
 
   return stmt;
+}
+
+/* Build an ordinary call, retaining its normal conversions and diagnostics.  */
+
+static tree
+main_event_call (tree target, tree arg0 = NULL_TREE, tree arg1 = NULL_TREE,
+		 tree arg2 = NULL_TREE)
+{
+  if (target == error_mark_node)
+    return error_mark_node;
+  vec<tree, va_gc> *args = make_tree_vector ();
+  if (arg0)
+    vec_safe_push (args, arg0);
+  if (arg1)
+    vec_safe_push (args, arg1);
+  if (arg2)
+    vec_safe_push (args, arg2);
+  tree call = finish_call_expr (target, &args, false, false, tf_warning_or_error);
+  release_tree_vector (args);
+  return call;
+}
+
+static tree
+main_event_std_call (const char *name, tree arg0, tree arg1 = NULL_TREE,
+		     tree arg2 = NULL_TREE)
+{
+  tree fn = lookup_qualified_name (std_node, name, LOOK_want::NORMAL, false);
+  if (!fn || fn == error_mark_node)
+    {
+      error ("%qs is not a member of %<std%>", name);
+      return error_mark_node;
+    }
+  return main_event_call (fn, arg0, arg1, arg2);
+}
+
+/* Inject exactly the declaration or expression-statement specified by the
+   entry form, inside the user's body (and its function-try-block, if any).  */
+
+void
+finish_main_event_startup (void)
+{
+  tree event = DECL_MAIN_EVENT (current_function_decl);
+  if (!event)
+    return;
+  tree argc = DECL_ARGUMENTS (current_function_decl);
+  tree argv = DECL_CHAIN (argc);
+  tree end = cp_build_binary_op (input_location, PLUS_EXPR, argv, argc,
+				tf_warning_or_error);
+  if (end == error_mark_node)
+    return;
+
+  tree parameter = TREE_VEC_ELT (event, 1);
+  if (parameter)
+    {
+      tree local = build_decl (DECL_SOURCE_LOCATION (parameter), VAR_DECL,
+			      DECL_NAME (parameter), TREE_TYPE (parameter));
+      DECL_CONTEXT (local) = current_function_decl;
+      DECL_ATTRIBUTES (local) = DECL_ATTRIBUTES (parameter);
+      TREE_READONLY (local) = CP_TYPE_CONST_P (TREE_TYPE (local));
+      TREE_THIS_VOLATILE (local) = CP_TYPE_VOLATILE_P (TREE_TYPE (local));
+      DECL_INITIAL (local) = error_mark_node;
+      local = pushdecl (local);
+      tree init = tree_cons (NULL_TREE, argv,
+			    tree_cons (NULL_TREE, end, NULL_TREE));
+      cp_finish_decl (local, init, false, NULL_TREE, LOOKUP_NORMAL);
+      return;
+    }
+
+  tree object = TREE_VEC_ELT (event, 2);
+  tree object_type = non_reference (TREE_TYPE (object));
+  bool invoke = true;
+  bool insert_after = false;
+  if (CLASS_TYPE_P (object_type))
+    {
+      if (!complete_type_or_else (object_type, object))
+	return;
+      invoke = lookup_fnfields (TYPE_BINFO (object_type), call_op_identifier,
+			       0, tf_none) != NULL_TREE;
+      for (tree conv = lookup_conversions (object_type); conv;
+	   conv = TREE_CHAIN (conv))
+	{
+	  tree dest = TREE_TYPE (conv);
+	  if (TYPE_PTRFN_P (dest) || TYPE_REFFN_P (dest)
+	      || (TYPE_REF_P (dest) && TYPE_PTRFN_P (TREE_TYPE (dest))))
+	    for (tree fn : ovl_range (TREE_VALUE (conv)))
+	      if (!DECL_NONCONVERTING_P (STRIP_TEMPLATE (fn)))
+		invoke = true;
+	}
+      if (!invoke)
+	insert_after = lookup_member (object_type, get_identifier ("before_begin"),
+				      0, false, tf_none) != NULL_TREE;
+    }
+
+  tree call;
+  if (invoke)
+    call = main_event_call (object, argc, argv);
+  else if (insert_after)
+    {
+      tree before = finish_class_member_access_expr
+	(object, get_identifier ("before_begin"), false, tf_warning_or_error);
+      before = main_event_call (before);
+      if (before == error_mark_node)
+	return;
+      tree insert = finish_class_member_access_expr
+	(object, get_identifier ("insert_after"), false, tf_warning_or_error);
+      call = main_event_call (insert, before, argv, end);
+    }
+  else
+    {
+      tree begin = main_event_std_call ("begin", object);
+      if (begin == error_mark_node)
+	return;
+      tree inserter = main_event_std_call ("inserter", object, begin);
+      if (inserter == error_mark_node)
+	return;
+      call = main_event_std_call ("copy", argv, end, inserter);
+    }
+  if (call != error_mark_node)
+    finish_expr_stmt (call);
 }
 
 /* Do the processing for the end of a function body.  Currently, this means

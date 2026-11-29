@@ -7588,6 +7588,8 @@ trees_out::lang_decl_vals (tree t)
       if (FNDECL_USED_AUTO (t))
 	WT (lang->u.fn.u.saved_auto_return_type);
 
+      WT (lang->u.fn.main_event);
+
       goto lds_min;
 
     case lds_decomp:  /* lang_decl_decomp.  */
@@ -7674,6 +7676,7 @@ trees_in::lang_decl_vals (tree t)
 
       if (FNDECL_USED_AUTO (t))
 	RT (lang->u.fn.u.saved_auto_return_type);
+      RT (lang->u.fn.main_event);
       goto lds_min;
 
     case lds_decomp:  /* lang_decl_decomp.  */

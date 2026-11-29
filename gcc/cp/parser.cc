@@ -2056,6 +2056,7 @@ make_call_declarator (cp_declarator *target,
   declarator = make_declarator (cdk_function);
   declarator->declarator = target;
   declarator->u.function.parameters = parms;
+  declarator->u.function.main_event_object = NULL_TREE;
   declarator->u.function.qualifiers = cv_qualifiers;
   declarator->u.function.virt_specifiers = virt_specifiers;
   declarator->u.function.ref_qualifier = ref_qualifier;
@@ -14875,6 +14876,8 @@ cp_parser_compound_statement (cp_parser *parser, tree in_statement_expr,
   /* If the next keyword is `__label__' we have a label declaration.  */
   while (cp_lexer_next_token_is_keyword (parser->lexer, RID_LABEL))
     cp_parser_label_declaration (parser);
+  if (function_body && flag_main_event && DECL_MAIN_P (current_function_decl))
+    finish_main_event_startup ();
   /* Parse an (optional) statement-seq.  */
   cp_parser_statement_seq_opt (parser, in_statement_expr);
 
@@ -26687,7 +26690,16 @@ cp_parser_direct_declarator (cp_parser* parser,
 	  if (!first || dcl_kind != CP_PARSER_DECLARATOR_NAMED)
 	    {
 	      tree params;
+	      tree main_event_object = NULL_TREE;
 	      bool is_declarator = false;
+	      bool main_event_p
+		= (flag_main_event && flag_hosted && !member_p
+		   && !current_function_decl
+		   && current_namespace == global_namespace
+		   && declarator && declarator->kind == cdk_id
+		   && (!declarator->u.id.qualifying_scope
+		       || declarator->u.id.qualifying_scope == global_namespace)
+		   && declarator->u.id.unqualified_name == get_identifier ("main"));
 
 	      open_paren = NULL;
 
@@ -26714,10 +26726,58 @@ cp_parser_direct_declarator (cp_parser* parser,
 
 	      begin_scope (sk_function_parms, NULL_TREE);
 
+	      /* A bare name can denote an existing entity.  Tentative expression
+		 parsing handles qualified and annotated names without treating
+		 construction or call viability as a selection test.  */
+	      if (main_event_p
+		  && (cp_lexer_next_token_is (parser->lexer, CPP_NAME)
+		      || cp_lexer_next_token_is (parser->lexer, CPP_SCOPE)))
+		{
+		  cp_parser_parse_tentatively (parser);
+		  cp_id_kind idk = CP_ID_KIND_NONE;
+		  tree object = cp_parser_assignment_expression (parser, &idk);
+		  tree name = tree_strip_any_location_wrapper (object);
+		  if (name != error_mark_node && REFERENCE_REF_P (name))
+		    name = tree_strip_any_location_wrapper (TREE_OPERAND (name, 0));
+		  if (object != error_mark_node && idk != CP_ID_KIND_NONE
+		      && (DECL_P (name) || is_overloaded_fn (name))
+		      && cp_lexer_next_token_is (parser->lexer, CPP_CLOSE_PAREN)
+		      && !cp_parser_error_occurred (parser))
+		    {
+		      if (cp_parser_parse_definitely (parser))
+			main_event_object = object;
+		    }
+		  else
+		    cp_parser_abort_tentative_parse (parser);
+		}
+
 	      /* Parse the parameter-declaration-clause.  */
-	      params
-		= cp_parser_parameter_declaration_clause (parser, flags,
-							  /*lambda_p=*/false);
+	      params = main_event_object ? void_list_node
+		: cp_parser_parameter_declaration_clause (parser, flags,
+						 /*lambda_p=*/false);
+
+	      /* The deferred name is a body local, outside the scope of
+		 noexcept, trailing returns, and function contract specifiers.  */
+	      if (main_event_p && params && params != void_list_node
+		  && params != explicit_void_list_node
+		  && TREE_CHAIN (params) == void_list_node)
+		{
+		  tree parm = TREE_VALUE (params);
+		  if (parm && TREE_CODE (parm) == PARM_DECL && DECL_NAME (parm)
+		      && TREE_TYPE (parm) != error_mark_node
+		      && !dependent_type_p (TREE_TYPE (parm))
+		      && !same_type_ignoring_top_level_qualifiers_p
+			   (TREE_TYPE (parm), integer_type_node))
+		    {
+		      pop_local_binding (DECL_NAME (parm), parm);
+		      tree *slot = &current_binding_level->names;
+		      while (*slot && *slot != parm)
+			slot = &DECL_CHAIN (*slot);
+		      if (*slot)
+			*slot = DECL_CHAIN (parm);
+		      DECL_CHAIN (parm) = NULL_TREE;
+		    }
+		}
 	      const location_t parens_end
 		= cp_lexer_peek_token (parser->lexer)->location;
 
@@ -26833,6 +26893,7 @@ cp_parser_direct_declarator (cp_parser* parser,
 						     attrs,
 						     parens_loc);
 		  declarator->attributes = gnu_attrs;
+		  declarator->u.function.main_event_object = main_event_object;
 		  declarator->parameter_pack_p |= pack_expansion_p;
 		  /* Any subsequent parameter lists are to do with
 		     return type, so are not those of the declared

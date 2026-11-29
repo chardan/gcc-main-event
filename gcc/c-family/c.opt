@@ -1904,6 +1904,10 @@ fcontracts
 C++ ObjC++ Var(flag_contracts) Init(0)
 Enable features proposed for C++26 Contracts.
 
+fmain-event
+C++ ObjC++ Var(flag_main_event) Init(0)
+Enable experimental main argument initialization.
+
 ; Keep these in step with the values in cp/contracts.h
 
 Enum

@@ -2697,6 +2697,7 @@ struct GTY(()) lang_type {
   tree key_method;
   tree decl_list;
   tree befriending_classes;
+
   union maybe_objc_info {
     /* If not c_dialect_objc, this part is not even allocated.  */
     char GTY((tag ("0"))) non_objc;
@@ -3302,6 +3303,11 @@ struct GTY(()) lang_decl_fn {
      is defined (if any).  */
   tree context;
 
+  /* Original entry form for -fmain-event, before native ABI lowering.
+     A TREE_VEC containing the source function type, deferred parameter,
+     and existing-object expression.  NULL for native entry forms.  */
+  tree main_event;
+
   union lang_decl_u5
   {
     /* In a non-thunk FUNCTION_DECL, this is DECL_CLONED_FUNCTION.  */
@@ -3432,6 +3438,8 @@ struct GTY(()) lang_decl {
 
 #define CONTRACT_HELPER(NODE) \
  (LANG_DECL_FN_CHECK (NODE)->contract_helper)
+
+#define DECL_MAIN_EVENT(NODE) (LANG_DECL_FN_CHECK (NODE)->main_event)
 
 /* For a FUNCTION_DECL or a VAR_DECL, the language linkage for the
    declaration.  Some entities (like a member function in a local
@@ -7095,6 +7103,8 @@ struct cp_declarator {
     struct {
       /* The parameters to the function as a TREE_LIST of decl/default.  */
       tree parameters;
+      /* An existing entity named by the experimental main(object) form.  */
+      tree main_event_object;
       /* The cv-qualifiers for the function.  */
       cp_cv_quals qualifiers;
       /* The virt-specifiers for the function.  */
@@ -7658,6 +7668,7 @@ extern bool start_function			(cp_decl_specifier_seq *,
 extern tree maybe_prepare_return_this		(tree);
 extern void maybe_return_this			(void);
 extern tree begin_function_body			(void);
+extern void finish_main_event_startup		(void);
 extern void finish_function_body		(tree);
 extern tree outer_curly_brace_block		(tree);
 extern tree finish_function			(bool);

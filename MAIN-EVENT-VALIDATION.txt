@@ -1,0 +1,20 @@
+The main() Event -- G++ local validation
+AI-generated implementation and tests; see MAIN-EVENT.md for attribution.
+
+Upstream release: releases/gcc-16.2.0
+Original upstream commit: 78d4ac73dd391005b895a6148cd9831e28e1208b
+Flags: -std=c++26 -fmain-event
+Native/integration validation: 58 integration tests; 87 DejaGnu expected passes across 22 files; compiler self-tests.
+Generated compiler/case checks passed: 312
+Seeds: 0x4d41494e, 0xc0ffee; second seed compiled at -O2.
+Generated programs compared with handwritten expansions compiled without the feature option.
+Pass counts include correctly rejected programs; compiler crashes/timeouts never count as passes.
+Proposal checks: 25 proposal test units passed, including contract checks.
+Proposal order rechecked: supported examples first, rejected examples later.
+Proposal DVI and PDF: clean builds, 12 pages.
+All builds and compiler test runs were sequential; compilation was limited to at most eight jobs.
+Proposal SHA256: 9caf6497306ba963274ae9c6465620e8bdf74913ac404a3d728e6bcb00b19be0
+Listing manifest SHA256: ceb05ca88d1a608c80c720500f880baf35007e084f83960fd8f706d69cac6b3a
+
+Validation was performed on the original working builds before this snapshot publication.
+The compiler implementation and test files below are identical to those tested sources.
