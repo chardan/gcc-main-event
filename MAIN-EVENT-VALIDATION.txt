@@ -3,7 +3,7 @@ AI-generated implementation and tests; see MAIN-EVENT.md for attribution.
 
 Upstream release: releases/gcc-16.2.0
 Original upstream commit: 78d4ac73dd391005b895a6148cd9831e28e1208b
-Flags: -std=c++26 -fmain-event
+Flags: -std=c++26 -fthe-main-event
 Native/integration validation: 58 integration tests; 87 DejaGnu expected passes across 22 files; compiler self-tests.
 Generated compiler/case checks passed: 312
 Seeds: 0x4d41494e, 0xc0ffee; second seed compiled at -O2.
@@ -18,3 +18,7 @@ Listing manifest SHA256: ceb05ca88d1a608c80c720500f880baf35007e084f83960fd8f706d
 
 Validation was performed on the original working builds before this snapshot publication.
 The compiler implementation and test files below are identical to those tested sources.
+
+Switch rename validation (2026-11-28):
+GCC rebuild/install and 58 integration checks passed.
+Both compiler builds ran sequentially with an eight-job limit.
