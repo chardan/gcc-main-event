@@ -1,5 +1,5 @@
 // { dg-do compile }
-// { dg-options "-std=c++26 -fmain-event" }
+// { dg-options "-std=c++26 -fthe-main-event" }
 
 struct Parser {
   [[nodiscard]] int operator() (int, char **) { return 63; }

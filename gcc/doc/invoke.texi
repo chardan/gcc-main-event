@@ -3312,9 +3312,9 @@ of a loop too many expressions need to be evaluated, the resulting constexpr
 evaluation might take too long.
 The default is 33554432 (1<<25).
 
-@opindex fmain-event
+@opindex fthe-main-event
 @opindex fno-main-event
-@item -fmain-event
+@item -fthe-main-event
 Enable experimental argument initialization for hosted C++ @code{main}.
 A declaration @code{int main(T args)} initializes a body-local object as if
 @code{T args(argv, argv + argc);} appeared first in the body.  A bare existing

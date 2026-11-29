@@ -1,7 +1,7 @@
 # The main() Event: G++ prototype
 
 This port implements the same body-injection rules as the Clang experiment,
-behind the opt-in `-fmain-event` switch. The baseline is GCC 16.2.0,
+behind the opt-in `-fthe-main-event` switch. The baseline is GCC 16.2.0,
 tag `releases/gcc-16.2.0`, commit
 `78d4ac73dd391005b895a6148cd9831e28e1208b`.
 
@@ -14,7 +14,7 @@ The compiler and its matching runtime libraries are installed locally at
 From `/home/jfw/cpp/claude-codex`:
 
 ```sh
-gcc-main-install/bin/g++ -std=c++26 -fmain-event \
+gcc-main-install/bin/g++ -std=c++26 -fthe-main-event \
   -Wl,-rpath,"$PWD/gcc-main-install/lib64" \
   gcc-main-event/contrib/main-event/construct.cpp \
   -o gcc-main-build/main-event-construct
@@ -65,7 +65,7 @@ example is run. `invoke.cpp` demonstrates a configured callable parser;
   differences. Distinct declared types or named entities, or mixed native and
   deferred forms, conflict. Aliases and renamed parameters work normally.
   This information survives PCH, and the PCH validity check requires matching
-  `-fmain-event` settings.
+  `-fthe-main-event` settings.
 
 No special adaptation makes `span<string_view>` constructible from `char**`;
 `span<char* const>` can view the native pointer sequence. Additional startup

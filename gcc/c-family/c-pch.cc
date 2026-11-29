@@ -40,7 +40,7 @@ static const struct c_pch_matching
   const char *flag_name;
 } pch_matching[] = {
   { &flag_exceptions, "-fexceptions" },
-  { &flag_main_event, "-fmain-event" },
+  { &flag_main_event, "-fthe-main-event" },
 };
 
 enum {

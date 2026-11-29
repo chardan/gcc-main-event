@@ -1,5 +1,5 @@
 // { dg-do run }
-// { dg-options "-std=c++26 -fmain-event" }
+// { dg-options "-std=c++26 -fthe-main-event" }
 
 int state;
 namespace app {

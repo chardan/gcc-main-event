@@ -1,5 +1,5 @@
 // { dg-do run }
-// { dg-options "-std=c++26 -fmain-event -fcontracts -fcontract-evaluation-semantic=enforce" }
+// { dg-options "-std=c++26 -fthe-main-event -fcontracts -fcontract-evaluation-semantic=enforce" }
 
 int state, pre_checks, post_checks;
 bool before () { ++pre_checks; return state == 0; }

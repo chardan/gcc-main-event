@@ -31,7 +31,7 @@ class MainEventTests(unittest.TestCase):
         executable = self.directory / "test"
         command = self.compiler_command()
         if enabled:
-            command.append("-fmain-event")
+            command.append("-fthe-main-event")
         if syntax_only:
             command.append("-fsyntax-only")
         command += list(extra_flags)
@@ -443,7 +443,7 @@ class MainEventTests(unittest.TestCase):
                 empty = self.directory / "empty.cpp"
                 empty.write_text("")
                 executable = self.directory / "from-pch"
-                command = [*self.compiler_command(), "-fmain-event"]
+                command = [*self.compiler_command(), "-fthe-main-event"]
                 result = subprocess.run(
                     [*command, "-c", "-x", "c++-header", str(header), "-o", str(pch)],
                     text=True, capture_output=True,
@@ -740,7 +740,7 @@ class MainEventTests(unittest.TestCase):
                 source = self.directory / "entry.cpp"
                 source.write_text(definition)
                 executable = self.directory / "entry"
-                command = [*self.compiler_command(), "-fmain-event"]
+                command = [*self.compiler_command(), "-fthe-main-event"]
                 result = subprocess.run(
                     [*command, "-c", "-x", "c++-header", str(header), "-o", str(pch)],
                     text=True, capture_output=True,
@@ -866,7 +866,7 @@ class MainEventTests(unittest.TestCase):
         empty.write_text("")
         command = self.compiler_command()
         result = subprocess.run(
-            [*command, "-fmain-event", "-c", "-x", "c++-header", str(header),
+            [*command, "-fthe-main-event", "-c", "-x", "c++-header", str(header),
              "-o", str(pch)], text=True, capture_output=True,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -875,8 +875,8 @@ class MainEventTests(unittest.TestCase):
              str(header), str(empty)], text=True, capture_output=True,
         )
         self.assertNotEqual(result.returncode, 0, result.stderr)
-        self.assertIn("-fmain-event", result.stderr)
-        self.assertIn("settings for -fmain-event do not match", result.stderr)
+        self.assertIn("-fthe-main-event", result.stderr)
+        self.assertIn("settings for -fthe-main-event do not match", result.stderr)
         self.assertNotIn("internal compiler error", result.stderr)
 
 
