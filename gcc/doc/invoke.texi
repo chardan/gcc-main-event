@@ -3312,6 +3312,17 @@ of a loop too many expressions need to be evaluated, the resulting constexpr
 evaluation might take too long.
 The default is 33554432 (1<<25).
 
+@opindex fthe-main-event
+@opindex fno-main-event
+@item -fthe-main-event
+Enable experimental argument initialization for hosted C++ @code{main}.
+A declaration @code{int main(T args)} initializes a body-local object as if
+@code{T args(argv, argv + argc);} appeared first in the body.  A bare existing
+entity name selects invocation with @code{(argc, argv)}, or sequence insertion
+as described in @file{contrib/main-event/README.md}.  The generated operation
+uses ordinary C++ semantic and exception-handling rules.  This extension is
+disabled by default and does not enable function templates named @code{main}.
+
 @opindex fcontracts
 @opindex fno-contracts
 @item -fcontracts
